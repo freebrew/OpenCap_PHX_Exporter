@@ -26,7 +26,7 @@ jobs:
           pnpm exec playwright install --with-deps chromium
           pnpm exec playwright test
       - name: Demo parity gate
-        run: pnpm parity -- "Slide Sheet - Demo.xlsm" --oracle src/packages/parity-harness/oracle/demo.manifest.json --out src/packages/parity-harness/reports/demo.md
+        run: pnpm parity "Slide Sheet - Demo.xlsm" --oracle src/packages/parity-harness/oracle/demo.manifest.json --out src/packages/parity-harness/reports/demo.md
       - uses: actions/upload-artifact@v4
         with:
           name: demo-parity

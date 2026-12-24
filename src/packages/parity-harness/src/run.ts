@@ -1,4 +1,5 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import { readWorkbook, type CellFormulaRecord, type MappedWorkbook } from "../../xlsx-bridge/src/index.ts";
 import { valuesMatch } from "./compare.js";
 import { cellId, classifyFormulas } from "./classify.js";
@@ -202,6 +203,11 @@ function arg(name: string): string | undefined {
   return index >= 0 ? process.argv[index + 1] : undefined;
 }
 
+/** pnpm --filter runs this in the package folder; the paths given are relative to where pnpm was called. */
+function callerPath(path: string): string {
+  return resolve(process.env.INIT_CWD ?? process.cwd(), path);
+}
+
 async function main(): Promise<void> {
   const xlsm = process.argv[2];
   const oracle = arg("--oracle");
@@ -210,9 +216,13 @@ async function main(): Promise<void> {
     throw new Error("Usage: run.ts <path.xlsm> --oracle <manifest.json> [--out <report.md>]");
   }
   const timeout = Number(arg("--timeout") ?? "180000");
-  const report = await runParity(xlsm, oracle, timeout);
+  const report = await runParity(callerPath(xlsm), callerPath(oracle), timeout);
   const text = renderReport(report);
-  if (out) writeFileSync(out, text);
+  if (out) {
+    const reportPath = callerPath(out);
+    mkdirSync(dirname(reportPath), { recursive: true });
+    writeFileSync(reportPath, text);
+  }
   process.stdout.write(`${text.split("## UDF-dependent")[0]}\n`);
   process.stdout.write(`UDF-dependent cells enumerated: ${report.udfCells.length}\n`);
   if (!report.passed) process.exitCode = 1;

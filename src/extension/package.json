@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build && node scripts/pack-native-host.mjs",
-    "test": "vitest run && node native-host/tests/host.test.mjs && powershell -NoProfile -ExecutionPolicy Bypass -File native-host/tests/install.test.ps1"
+    "test": "vitest run && node native-host/tests/host.test.mjs && node native-host/tests/install.test.mjs"
   },
   "dependencies": {
     "@phx/mail": "workspace:*",

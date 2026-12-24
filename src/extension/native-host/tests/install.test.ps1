@@ -1,5 +1,4 @@
 $ErrorActionPreference = "Stop"
-$root = Join-Path $env:TEMP ("phx-host-install-" + [guid]::NewGuid().ToString("N"))
 $chrome = "HKCU:\Software\PHX\OutlookHostTest\" + [guid]::NewGuid().ToString("N") + "\chrome"
 $edge = "HKCU:\Software\PHX\OutlookHostTest\" + [guid]::NewGuid().ToString("N") + "\edge"
 $installer = Join-Path $PSScriptRoot "..\install-host.ps1"
@@ -12,6 +11,11 @@ foreach ($required in @(
 )) {
   if ($source -notlike "*$required*") { throw "Installer is missing $required" }
 }
+if ($env:OS -ne "Windows_NT") {
+  Write-Output "native host install SKIPPED: it registers the helper in the Windows registry (HKCU:), which this system does not have. Installer paths were checked."
+  exit 0
+}
+$root = Join-Path $env:TEMP ("phx-host-install-" + [guid]::NewGuid().ToString("N"))
 try {
   & $installer -Action Install -InstallRoot $root -RegistryChrome $chrome -RegistryEdge $edge -Version "1.0.0" -ExtensionId $id | Out-Null
   $first = Join-Path $root "1.0.0\com.phx.outlook.json"
