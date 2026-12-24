@@ -7,8 +7,8 @@
     "test": "pnpm -r --if-present test"
   },
   "dependencies": {
-    "@remotion/cli": "^4.0.468",
+    "@remotion/cli": "^4.0.549",
     "graphify": "^1.0.0",
-    "remotion": "^4.0.468"
+    "remotion": "^4.0.549"
   }
 }
