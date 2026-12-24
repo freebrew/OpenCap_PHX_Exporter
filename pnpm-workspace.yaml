@@ -22,3 +22,4 @@ overrides:
   "@cloudflare/vitest-pool-workers@0.23.0>zod": 4.6.7
   # Major versions ahead of what the parent asks for. Neither parent has a release with the fix.
   "node-html-parser@7.1.0>css-select": 7.0.0
+  "exceljs@4.4.0>unzipper": 0.12.5
