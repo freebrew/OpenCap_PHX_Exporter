@@ -13,3 +13,13 @@ minimumReleaseAgeExclude:
 nodeLinker: hoisted
 packageImportMethod: copy
 verifyDepsBeforeRun: false
+
+# Security fixes the parent packages do not ask for yet. Each one names its parent's version, so it stops applying when the parent is updated.
+overrides:
+  "miniflare@5.20260815.0-alpha>sharp": 0.35.5
+  "miniflare@5.20260815.0-alpha>undici": 7.30.5
+  "miniflare@5.20260815.0-alpha>ws": 8.23.0
+  "@cloudflare/vitest-pool-workers@0.23.0>zod": 4.6.7
+  # These two are major versions past the range the parent supports. No release of CRXJS or ExcelJS asks for a fixed version.
+  "node-html-parser@7.1.0>css-select": 7.0.0
+  "exceljs@4.4.0>unzipper": 0.12.5
