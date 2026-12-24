@@ -20,3 +20,5 @@ overrides:
   "miniflare@5.20260815.0-alpha>undici": 7.30.5
   "miniflare@5.20260815.0-alpha>ws": 8.23.0
   "@cloudflare/vitest-pool-workers@0.23.0>zod": 4.6.7
+  # Major versions ahead of what the parent asks for. Neither parent has a release with the fix.
+  "node-html-parser@7.1.0>css-select": 7.0.0
