@@ -23,3 +23,8 @@ overrides:
   # These two are major versions past the range the parent supports. No release of CRXJS or ExcelJS asks for a fixed version.
   "node-html-parser@7.1.0>css-select": 7.0.0
   "exceljs@4.4.0>unzipper": 0.12.5
+
+# Univer keeps 5,000 parsed formulas. The slide sheet has over 20,000, so every edit parsed them all again (12 s instead of 0.5 s).
+# A new Univer version stops the install here: check whether it still needs this.
+patchedDependencies:
+  "@univerjs/engine-formula@1.4.0": src/patches/@univerjs__engine-formula@1.4.0.patch

@@ -2,31 +2,37 @@ import { FormulaExecutedStateType } from "@univerjs/engine-formula";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { recalculate, type FormulaRun } from "./recalculate";
 
-/** Univer's calculation signals, sent by hand in the order the formula worker sends them. */
+type Signal = { start: boolean } | { end: FormulaExecutedStateType };
+
+/**
+ * Univer's calculation signals, sent by hand in the order the formula worker sends them. Like
+ * Univer's command service, it keeps one listener list and walks that same list while it sends.
+ */
 class FakeFormula implements FormulaRun {
   requests = 0;
-  private readonly starts = new Set<(force: boolean) => void>();
-  private readonly ends = new Set<(state: FormulaExecutedStateType) => void>();
+  private readonly heard: Array<(signal: Signal) => void> = [];
 
-  executeCalculation() {
+  requestCalculation() {
     this.requests += 1;
   }
   calculationStart(callback: (force: boolean) => void) {
-    this.starts.add(callback);
-    return { dispose: () => void this.starts.delete(callback) };
+    return this.listen((signal) => { if ("start" in signal) callback(signal.start); });
   }
   calculationEnd(callback: (state: FormulaExecutedStateType) => void) {
-    this.ends.add(callback);
-    return { dispose: () => void this.ends.delete(callback) };
+    return this.listen((signal) => { if ("end" in signal) callback(signal.end); });
   }
   start() {
-    for (const callback of [...this.starts]) callback(true);
+    this.heard.forEach((listener) => listener({ start: true }));
   }
   end(state: FormulaExecutedStateType) {
-    for (const callback of [...this.ends]) callback(state);
+    this.heard.forEach((listener) => listener({ end: state }));
   }
   listeners() {
-    return this.starts.size + this.ends.size;
+    return this.heard.length;
+  }
+  private listen(listener: (signal: Signal) => void) {
+    this.heard.push(listener);
+    return { dispose: () => void this.heard.splice(this.heard.indexOf(listener), 1) };
   }
 }
 
@@ -74,6 +80,15 @@ describe("recalculate", () => {
     formula.start();
     formula.end(FormulaExecutedStateType.SUCCESS);
     expect(await state()).toBe("done");
+  });
+
+  it("finishes every caller that waits for the same calculation", async () => {
+    const formula = new FakeFormula();
+    const states = [1, 2, 3].map(() => track(recalculate(formula, 1000)));
+    formula.start();
+    formula.end(FormulaExecutedStateType.SUCCESS);
+    expect(await Promise.all(states.map((state) => state()))).toEqual(["done", "done", "done"]);
+    expect(formula.listeners()).toBe(0);
   });
 
   it("finishes when there was no formula to calculate", async () => {

@@ -1,10 +1,26 @@
-import { FormulaExecutedStateType } from "@univerjs/engine-formula";
+import { FormulaExecutedStateType, SetTriggerFormulaCalculationStartMutation } from "@univerjs/engine-formula";
+import type { FUniver } from "@univerjs/presets";
 
-/** The part of Univer's formula facade a recalculation needs. */
+/** What a recalculation needs from Univer. */
 export interface FormulaRun {
-  executeCalculation(): void;
+  requestCalculation(): void;
   calculationStart(callback: (forceCalculation: boolean) => void): { dispose(): void };
   calculationEnd(callback: (functionsExecutedState: FormulaExecutedStateType) => void): { dispose(): void };
+}
+
+/**
+ * Univer's executeCalculation() recalculates the whole workbook every time. This request covers the
+ * edits still waiting and what depends on them, and an interrupted full calculation stays full.
+ */
+export function formulaRun(univerAPI: FUniver): FormulaRun {
+  const formula = univerAPI.getFormula();
+  return {
+    requestCalculation: () => {
+      void univerAPI.executeCommand(SetTriggerFormulaCalculationStartMutation.id, { forceCalculation: false }, { onlyLocal: true });
+    },
+    calculationStart: (callback) => formula.calculationStart(callback),
+    calculationEnd: (callback) => formula.calculationEnd(callback),
+  };
 }
 
 /**
@@ -21,9 +37,12 @@ export function recalculate(formula: FormulaRun, timeoutMs: number): Promise<voi
     let started = false;
     const finish = (settle: () => void) => {
       clearTimeout(timer);
-      start.dispose();
-      end.dispose();
       settle();
+      // Univer walks its live listener list: removing these during a signal would skip the next listener.
+      queueMicrotask(() => {
+        start.dispose();
+        end.dispose();
+      });
     };
     const timer = setTimeout(() => finish(() => reject(new Error("Calculation end timeout"))), timeoutMs);
     const start = formula.calculationStart(() => {
@@ -34,6 +53,6 @@ export function recalculate(formula: FormulaRun, timeoutMs: number): Promise<voi
       if (state === FormulaExecutedStateType.STOP_EXECUTION) started = false;
       else finish(resolve);
     });
-    formula.executeCalculation();
+    formula.requestCalculation();
   });
 }

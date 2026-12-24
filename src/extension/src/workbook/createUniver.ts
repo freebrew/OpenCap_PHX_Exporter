@@ -23,7 +23,7 @@ import type { CellWrite } from "../../../packages/workbook-commands/src/index";
 import { legacyUdfEntries } from "./formulaEntries";
 import type { EditedRange, SheetAnchor, SheetPlacement, WorkbookHost } from "./facade";
 import { presentColumnFreeze, restoreColumnFreeze, type KeptColumnFreeze } from "./columnFreeze";
-import { recalculate } from "./recalculate";
+import { formulaRun, recalculate } from "./recalculate";
 import { normalizeSlidesheetRowHeights } from "./slidesheetLayout";
 
 interface SheetChrome {
@@ -371,7 +371,7 @@ export function createWorkbookHost(container: HTMLElement): WorkbookHost {
       // Nothing to calculate, and Univer registers its formula commands only once a workbook exists:
       // asking before then throws "formula.mutation.set-trigger-formula-calculation-start is not registered".
       if (!univerAPI.getActiveWorkbook()) return;
-      await recalculate(univerAPI.getFormula(), timeoutMs);
+      await recalculate(formulaRun(univerAPI), timeoutMs);
     },
     activeSheet() {
       return univerAPI.getActiveWorkbook()?.getActiveSheet()?.getSheetName() ?? "";
