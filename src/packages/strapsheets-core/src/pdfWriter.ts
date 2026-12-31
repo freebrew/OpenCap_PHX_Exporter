@@ -4,6 +4,7 @@
 import type { CardArt, ImageArt, VectorItem, VectorOp } from "./cardSpec";
 import { zlibDeflate } from "./deflate";
 import { plainText, textWidth, wrapText } from "./helvetica";
+import type { CustomTorques } from "./torque";
 
 export type Rgb = readonly [number, number, number];
 
@@ -25,7 +26,7 @@ export interface TextImage {
 
 export type TextImager = (text: string, sizePt: number, bold: boolean, rtl: boolean) => TextImage;
 
-/** How a card speaks another language. Left out, the card prints as it always has, in English. */
+/** How a card speaks another language and resolves custom thread torques. Left out, the card prints as it always has, in English. */
 export interface CardOptions {
   /** The words for an English label, title or saved name; whatever it does not know comes back as it is. */
   word?: (english: string) => string;
@@ -33,6 +34,8 @@ export interface CardOptions {
   textImage?: TextImager;
   /** The card's language reads right to left. */
   rtl?: boolean;
+  /** User-supplied make-up torques (ft-lbs) keyed by custom thread name. */
+  customTorques?: CustomTorques;
 }
 
 interface TextPicture {
@@ -44,6 +47,7 @@ interface TextPicture {
 /** The card's words and the text pictures of one document, shared by its pages. */
 export class CardInk {
   readonly word: (english: string) => string;
+  readonly customTorques: CustomTorques | undefined;
   private readonly imager: TextImager | undefined;
   private readonly rtl: boolean;
   private readonly measured = new Map<string, TextImage>();
@@ -51,6 +55,7 @@ export class CardInk {
 
   constructor(options: CardOptions = {}) {
     this.word = options.word ?? ((english) => english);
+    this.customTorques = options.customTorques;
     this.imager = options.textImage;
     this.rtl = options.rtl ?? false;
   }
