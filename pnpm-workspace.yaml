@@ -13,3 +13,18 @@ minimumReleaseAgeExclude:
 nodeLinker: hoisted
 packageImportMethod: copy
 verifyDepsBeforeRun: false
+
+# Security fixes the parent packages do not ask for yet. Each one names its parent's version, so it stops applying when the parent is updated.
+overrides:
+  "miniflare@5.20260815.0-alpha>sharp": 0.35.5
+  "miniflare@5.20260815.0-alpha>undici": 7.30.5
+  "miniflare@5.20260815.0-alpha>ws": 8.23.0
+  "@cloudflare/vitest-pool-workers@0.23.0>zod": 4.6.7
+  # These two are major versions past the range the parent supports. No release of CRXJS or ExcelJS asks for a fixed version.
+  "node-html-parser@7.1.0>css-select": 7.0.0
+  "exceljs@4.4.0>unzipper": 0.12.5
+
+# Univer keeps 5,000 parsed formulas. The slide sheet has over 20,000, so every edit parsed them all again (12 s instead of 0.5 s).
+# A new Univer version stops the install here: check whether it still needs this.
+patchedDependencies:
+  "@univerjs/engine-formula@1.4.0": src/patches/@univerjs__engine-formula@1.4.0.patch

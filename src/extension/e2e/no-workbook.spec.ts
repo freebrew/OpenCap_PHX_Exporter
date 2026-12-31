@@ -108,6 +108,8 @@ test("closing a job while row heights are still queued throws nothing", async ({
     for (let n = columnCount; n > 0; n = Math.floor((n - 1) / 26)) letters = String.fromCharCode(65 + ((n - 1) % 26)) + letters;
     return `${letters}1:${letters}${rowCount}`;
   });
+  // The name box is part of the formula bar, which stays hidden until the menus are shown.
+  await page.getByRole("button", { name: "Show Menus" }).click();
   const nameBox = page.locator('[data-u-comp="defined-name"] input');
   await nameBox.click();
   await nameBox.fill(column);

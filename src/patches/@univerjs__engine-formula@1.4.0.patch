@@ -1,0 +1,13 @@
+diff --git a/lib/es/plugin-BO47k05w.js b/lib/es/plugin-BO47k05w.js
+index 2c2b436..d1972d1 100644
+--- a/lib/es/plugin-BO47k05w.js
++++ b/lib/es/plugin-BO47k05w.js
+@@ -6053,7 +6053,7 @@ var ErrorNode = class ErrorNode extends BaseAstNode {
+ };
+ 
+ // src/engine/utils/generate-ast-node.ts
+-const FORMULA_CACHE_LRU_COUNT$1 = 5e3;
++const FORMULA_CACHE_LRU_COUNT$1 = 1e5;
+ const FORMULA_AST_CACHE = new FormulaAstLRU(FORMULA_CACHE_LRU_COUNT$1);
+ const DIRTY_DEFINED_NAME_SET_CACHE = /* @__PURE__ */ new WeakMap();
+ const DIRTY_SUPER_TABLE_PATTERN_CACHE = /* @__PURE__ */ new WeakMap();

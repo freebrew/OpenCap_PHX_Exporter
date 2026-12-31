@@ -447,9 +447,9 @@ async function syncWellSeekerSurveys(context: MacroContext): Promise<void> {
 function writeSerialHours(context: MacroContext): void {
   const book = context.book();
   if (!book) return;
-  const count = writeSerialHoursTable(book, serialHours(book));
+  // No status line here: it would replace the OpenCap result, which says what loaded and what was missing.
+  writeSerialHoursTable(book, serialHours(book));
   context.host.applyWrites(book.writes);
-  context.notify(`Serial hours: ${count} DD tool(s) on Data.`);
 }
 
 /** SelectBHA: the BHA the button names, with its components and the serial-hours table beside it. */

@@ -3,12 +3,12 @@
     "render:store-assets": "powershell -ExecutionPolicy Bypass -File remotion/render-assets.ps1",
     "dev:ext": "pnpm --filter @phx/extension dev",
     "build:ext": "pnpm --filter @phx/extension build",
-    "parity": "pnpm --filter @phx/parity-harness start --",
+    "parity": "pnpm --filter @phx/parity-harness start",
     "test": "pnpm -r --if-present test"
   },
   "dependencies": {
-    "@remotion/cli": "^4.0.468",
+    "@remotion/cli": "^4.0.549",
     "graphify": "^1.0.0",
-    "remotion": "^4.0.468"
+    "remotion": "^4.0.549"
   }
 }

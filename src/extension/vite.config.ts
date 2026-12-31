@@ -85,8 +85,9 @@ export default defineConfig({
   // The dependency scan does not follow `new URL("./formula.worker.ts", import.meta.url)`. Found late, the
   // worker's imports are re-bundled apart from the page's, the worker loads a second redi, and every plugin
   // it starts is missing its services ("reading 'setConfig'").
+  // The wells worker's three/addons imports are the same: found late, they reload the page while it is starting.
   optimizeDeps: {
-    include: ["@univerjs/core", "@univerjs/presets", "@univerjs/preset-sheets-core/worker", "three", "three/webgpu"],
+    include: ["@univerjs/core", "@univerjs/presets", "@univerjs/preset-sheets-core/worker", "three", "three/webgpu", "three/addons/lines/webgpu/Line2.js", "three/addons/lines/LineGeometry.js"],
   },
   server: previewServer ? { hmr: false, watch: null } : undefined,
   build: {
