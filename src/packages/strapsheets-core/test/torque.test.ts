@@ -135,4 +135,44 @@ describe("tiered OD/ID make-up torque lookup", () => {
     const drawn = strings(renderCards([bare]));
     expect(drawn).not.toContain("MAKE-UP TORQUE REFERENCE (TIERED OD / ID)");
   });
+
+  it("prints user-entered custom thread torque in ft-lbs and kN-m on both standard and Custom PDF cards", () => {
+    const motor: EntryPayload = {
+      which: "Motor",
+      cells: {
+        2: "MTR-77",
+        6: "HT55",
+        7: "4 1/2 REG",
+        16: "171",
+        22: "170",
+      },
+      customTorques: { HT55: 32500 },
+    };
+    const drawnMotor = strings(renderCards([motor]));
+    expect(drawnMotor).toContain("HT55");
+    expect(drawnMotor).toContain("Custom");
+    expect(drawnMotor).toContain("32,500 ft-lbs");
+    expect(drawnMotor).toContain("44 kN-m");
+    expect(drawnMotor).not.toContain("Verify mfr chart");
+
+    const customTool: EntryPayload = {
+      which: "Custom",
+      cells: {
+        serial: "CUST-9",
+        boxUpper: "BOX",
+        boxLower: "PIN",
+        threadUpper: "XT50",
+        threadLower: "4 1/2 IF [NC 50]",
+        internalId: "2.25",
+        marksJson: JSON.stringify({ marks: [{ letter: "A", kind: "upset", x: 0.3, value: "6.75" }] }),
+      },
+    };
+    const drawnCustom = strings(renderCards([customTool], { customTorques: { xt50: 28000 } }));
+    expect(drawnCustom).toContain("XT50");
+    expect(drawnCustom).toContain("Custom");
+    expect(drawnCustom).toContain("28,000 ft-lbs");
+    expect(drawnCustom).toContain("38 kN-m");
+    expect(drawnCustom).toContain("35,000 ft-lbs");
+    expect(drawnCustom).not.toContain("Verify mfr chart");
+  });
 });

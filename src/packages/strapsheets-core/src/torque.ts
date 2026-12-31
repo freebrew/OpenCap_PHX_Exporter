@@ -19,6 +19,10 @@ const TITLE_BAR_H = 24;
 const COL_HEAD_H = 20;
 const ROW_H = 26;
 const STRIP_GAP = 16;
+const FT_LBS_TO_KNM = 0.00135581795;
+
+/** User-supplied make-up torque in ft-lbs, keyed by thread name (matched case-insensitively). */
+export type CustomTorques = Readonly<Record<string, number>>;
 
 export interface TorqueLookup {
   thread: string;
@@ -26,6 +30,7 @@ export interface TorqueLookup {
   odTier: OdTier | null;
   idTier: IdTier | null;
   assumedId: boolean;
+  custom: boolean;
   spec: TorqueSpec | null;
 }
 
@@ -35,6 +40,7 @@ export interface TorqueRow {
   odLabel: string | null;
   idLabel: string | null;
   assumedId: boolean;
+  custom: boolean;
   ftLbs: number | null;
   kNm: number | null;
 }
@@ -51,9 +57,46 @@ function normalizeKey(text: string): string {
   return text.trim().replace(/\s+/g, " ").toUpperCase();
 }
 
+function stripEndPrefix(text: string): string {
+  return normalizeKey(text).replace(/^(?:BOX|PIN)\s+/, "");
+}
+
+/** Convert ft-lbs to whole kN-m (minimum 1 for positive values), matching design/torques.json rounding. */
+export function ftLbsToKnm(ftLbs: number): number {
+  return Math.max(1, Math.round(ftLbs * FT_LBS_TO_KNM));
+}
+
+/** Merge two custom-torque maps (override wins on matching normalized thread names). */
+export function mergeCustomTorques(base?: CustomTorques, override?: CustomTorques): CustomTorques | undefined {
+  if (!base && !override) return undefined;
+  const out: Record<string, number> = {};
+  for (const src of [base, override]) {
+    if (!src) continue;
+    for (const [k, v] of Object.entries(src)) {
+      const key = stripEndPrefix(k);
+      if (key && Number.isFinite(v) && v > 0) out[key] = Math.round(v);
+    }
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+function lookupCustomSpec(thread: string, customTorques?: CustomTorques): TorqueSpec | null {
+  if (!customTorques) return null;
+  const target = stripEndPrefix(thread);
+  if (!target) return null;
+  for (const [key, value] of Object.entries(customTorques)) {
+    if (stripEndPrefix(key) !== target) continue;
+    if (Number.isFinite(value) && value > 0) {
+      const ftLbs = Math.round(value);
+      return { ftLbs, kNm: ftLbsToKnm(ftLbs) };
+    }
+  }
+  return null;
+}
+
 /** Resolve any stored thread label (e.g. "4 1/2 IF [NC 50]", "DS 38", "4 1/2 XH") to its canonical chart key. */
 export function canonicalThread(raw: string): string | null {
-  const cleaned = normalizeKey(raw).replace(/^(?:BOX|PIN)\s+/, "");
+  const cleaned = stripEndPrefix(raw);
   if (!cleaned) return null;
   return ALIAS_MAP.get(cleaned) ?? null;
 }
@@ -76,17 +119,28 @@ export function snapIdTier(idMm: number | null): IdTier | null {
 
 /**
  * Look up a tiered make-up torque spec from a thread name and measured OD / ID (in mm or inches).
+ * User-supplied `customTorques` (in ft-lbs) take precedence when present.
  * When ID is omitted (e.g. Motors, Orbits), falls back to the connection's nominal bore ID tier.
  * Proprietary or unknown threads return `spec: null` so the card prints "Verify mfr chart".
  */
-export function lookupTorque(thread: string, odRaw: number | null, idRaw: number | null): TorqueLookup {
+export function lookupTorque(
+  thread: string,
+  odRaw: number | null,
+  idRaw: number | null,
+  customTorques?: CustomTorques,
+): TorqueLookup {
   const cleaned = thread.trim();
-  const canonical = canonicalThread(cleaned);
   const odMm = odRaw != null ? diameterToMm(odRaw, false) : null;
   const idMm = idRaw != null ? diameterToMm(idRaw, true) : null;
   const odTier = snapOdTier(odMm);
-
   let idTier = snapIdTier(idMm);
+
+  const customSpec = lookupCustomSpec(cleaned, customTorques);
+  if (customSpec) {
+    return { thread: cleaned, canonical: null, odTier, idTier, assumedId: false, custom: true, spec: customSpec };
+  }
+
+  const canonical = canonicalThread(cleaned);
   let assumedId = false;
   if (idTier == null && idMm == null && canonical) {
     const nominal = TORQUE_DATA.nominalId[canonical];
@@ -100,7 +154,7 @@ export function lookupTorque(thread: string, odRaw: number | null, idRaw: number
     ? TORQUE_DATA.specs[canonical]?.[odTier.id]?.[idTier.id] ?? null
     : null;
 
-  return { thread: cleaned, canonical, odTier, idTier, assumedId, spec };
+  return { thread: cleaned, canonical, odTier, idTier, assumedId, custom: false, spec };
 }
 
 function parseNumber(raw: string | undefined): number | null {
@@ -111,13 +165,21 @@ function parseNumber(raw: string | undefined): number | null {
   return Number.isFinite(value) ? value : null;
 }
 
-function addTorqueRow(seen: Map<string, TorqueRow>, thread: string, odRaw: number | null, idRaw: number | null): void {
+function addTorqueRow(
+  seen: Map<string, TorqueRow>,
+  thread: string,
+  odRaw: number | null,
+  idRaw: number | null,
+  customTorques?: CustomTorques,
+): void {
   const cleaned = thread.trim();
   if (!cleaned) return;
-  const found = lookupTorque(cleaned, odRaw, idRaw);
+  const found = lookupTorque(cleaned, odRaw, idRaw, customTorques);
   const odLabel = found.odTier?.label ?? null;
   const idLabel = found.idTier?.label ?? null;
-  const key = `${normalizeKey(cleaned)}|${odLabel ?? ""}|${idLabel ?? ""}|${found.assumedId ? "1" : "0"}`;
+  const key = found.custom && found.spec
+    ? `${normalizeKey(cleaned)}|CUSTOM|${found.spec.ftLbs}`
+    : `${normalizeKey(cleaned)}|${odLabel ?? ""}|${idLabel ?? ""}|${found.assumedId ? "1" : "0"}`;
   if (seen.has(key)) return;
   seen.set(key, {
     key,
@@ -125,6 +187,7 @@ function addTorqueRow(seen: Map<string, TorqueRow>, thread: string, odRaw: numbe
     odLabel,
     idLabel,
     assumedId: found.assumedId,
+    custom: found.custom,
     ftLbs: found.spec ? found.spec.ftLbs : null,
     kNm: found.spec ? found.spec.kNm : null,
   });
@@ -141,7 +204,11 @@ function fieldColumnForLabel(card: PrintCard, predicate: (label: string) => bool
  * Collect deduplicated make-up torque rows for a page of standard (or MWD) cards.
  * Uses the first and last lettered OD columns so middle stabilizer blades never skew connection OD.
  */
-export function extractCardTorqueRows(card: PrintCard, entries: readonly EntryPayload[]): TorqueRow[] {
+export function extractCardTorqueRows(
+  card: PrintCard,
+  entries: readonly EntryPayload[],
+  customTorques?: CustomTorques,
+): TorqueRow[] {
   const seen = new Map<string, TorqueRow>();
   const topField = fieldColumnForLabel(card, (label) => label === "TOP");
   const btmField = fieldColumnForLabel(card, (label) => label === "BTM");
@@ -171,14 +238,15 @@ export function extractCardTorqueRows(card: PrintCard, entries: readonly EntryPa
 
     const topOd = (firstIsTop ? firstOd : lastOd) ?? (firstIsTop ? lastOd : firstOd) ?? fallbackOd;
     const btmOd = (firstIsTop ? lastOd : firstOd) ?? (firstIsTop ? firstOd : lastOd) ?? fallbackOd;
+    const torques = mergeCustomTorques(customTorques, entry.customTorques);
 
     if (topThreadCol != null) {
       const topThread = entry.cells[topThreadCol] ?? "";
-      if (topThread.trim()) addTorqueRow(seen, topThread, topOd, idRaw);
+      if (topThread.trim()) addTorqueRow(seen, topThread, topOd, idRaw, torques);
     }
     if (btmThreadCol != null) {
       const btmThread = entry.cells[btmThreadCol] ?? "";
-      if (btmThread.trim()) addTorqueRow(seen, btmThread, btmOd, idRaw);
+      if (btmThread.trim()) addTorqueRow(seen, btmThread, btmOd, idRaw, torques);
     }
   }
 
@@ -186,7 +254,7 @@ export function extractCardTorqueRows(card: PrintCard, entries: readonly EntryPa
 }
 
 /** Collect deduplicated make-up torque rows for a page of Custom tubular cards. */
-export function extractCustomTorqueRows(entries: readonly EntryPayload[]): TorqueRow[] {
+export function extractCustomTorqueRows(entries: readonly EntryPayload[], customTorques?: CustomTorques): TorqueRow[] {
   const seen = new Map<string, TorqueRow>();
   for (const entry of entries) {
     const idRaw = parseNumber(entry.cells.internalId);
@@ -200,11 +268,12 @@ export function extractCustomTorqueRows(entries: readonly EntryPayload[]): Torqu
       .map((mark) => parseNumber(mark.value))
       .filter((value): value is number => value != null);
     const odRaw = bodyOds.length > 0 ? Math.min(...bodyOds) : allOds.length > 0 ? Math.min(...allOds) : null;
+    const torques = mergeCustomTorques(customTorques, entry.customTorques);
 
     const topThread = entry.cells.threadUpper ?? "";
     const btmThread = entry.cells.threadLower ?? "";
-    if (topThread.trim()) addTorqueRow(seen, topThread, odRaw, idRaw);
-    if (btmThread.trim()) addTorqueRow(seen, btmThread, odRaw, idRaw);
+    if (topThread.trim()) addTorqueRow(seen, topThread, odRaw, idRaw, torques);
+    if (btmThread.trim()) addTorqueRow(seen, btmThread, odRaw, idRaw, torques);
   }
   return [...seen.values()];
 }
@@ -222,6 +291,7 @@ function fitText(canvas: PageCanvas, text: string, bold: boolean, startSize: num
 }
 
 function tierText(canvas: PageCanvas, row: TorqueRow): string {
+  if (row.custom) return canvas.word("Custom");
   if (row.odLabel && row.idLabel) {
     return row.assumedId
       ? `${row.odLabel} / ${row.idLabel} ${canvas.word("(nom.)")}`

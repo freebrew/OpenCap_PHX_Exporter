@@ -10,6 +10,7 @@ export const entryPayloadSchema = z.object({
   which: z.string().min(1),
   cells: z.record(z.string(), z.string()),
   at: z.string().optional(),
+  customTorques: z.record(z.string(), z.number().positive()).optional(),
 });
 
 export interface EntryPayload {
@@ -18,6 +19,8 @@ export interface EntryPayload {
   cells: Record<string, string>;
   /** When the entry was taken (ISO). The MWD Carrier card prints its date. Stamped when the sheets are sent. */
   at?: string;
+  /** User-supplied make-up torque in ft-lbs for custom threads entered on this strap. */
+  customTorques?: Record<string, number>;
 }
 
 export interface EntryProblem {

@@ -69,7 +69,7 @@ export function layoutCustomCards(entries: EntryPayload[], writer: PdfWriter): v
   let y = 0;
   let pageEntries: EntryPayload[] = [];
   const finishPage = () => {
-    const torqueRows = extractCustomTorqueRows(pageEntries);
+    const torqueRows = extractCustomTorqueRows(pageEntries, writer.ink.customTorques);
     if (torqueRows.length > 0) drawTorqueStrip(canvas, torqueRows, TABLE_WIDTH, titleTop - 16);
     drawCustomTitle(canvas, titleTop);
     writer.addPage(canvas);
@@ -77,7 +77,7 @@ export function layoutCustomCards(entries: EntryPayload[], writer: PdfWriter): v
 
   for (const entry of entries) {
     const nextEntries = [...pageEntries, entry];
-    const nextTorqueH = torqueStripReservedHeight(extractCustomTorqueRows(nextEntries).length);
+    const nextTorqueH = torqueStripReservedHeight(extractCustomTorqueRows(nextEntries, writer.ink.customTorques).length);
     const estCardH = PICTURE_MAX_H + PICTURE_GAP + ROW_HEIGHTS.reduce((sum, h) => sum + h, 0);
     if (pageEntries.length >= 3 || (pageEntries.length > 0 && y + estCardH > titleTop - nextTorqueH - 16)) {
       finishPage();

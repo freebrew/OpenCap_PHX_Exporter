@@ -152,7 +152,7 @@ function layoutGroup({ card, entries }: Group, writer: PdfWriter): void {
   let y = 0;
   let pageEntries: EntryPayload[] = [];
   const finishPage = () => {
-    const torqueRows = extractCardTorqueRows(card, pageEntries);
+    const torqueRows = extractCardTorqueRows(card, pageEntries, writer.ink.customTorques);
     if (torqueRows.length > 0) drawTorqueStrip(canvas, torqueRows, tableWidth, titleTop - 16);
     drawTitle(canvas, card.title, tableWidth, titleTop);
     writer.addPage(canvas);
@@ -171,7 +171,7 @@ function layoutGroup({ card, entries }: Group, writer: PdfWriter): void {
       const entry = entries[first + position];
       if (entry) bandEntries.push(entry);
     }
-    const nextTorqueRows = extractCardTorqueRows(card, [...pageEntries, ...bandEntries]);
+    const nextTorqueRows = extractCardTorqueRows(card, [...pageEntries, ...bandEntries], writer.ink.customTorques);
     const pageCardsBottom = Math.min(cardsBottom, titleTop - torqueStripReservedHeight(nextTorqueRows.length) - 16);
     if (pageEntries.length > 0 && y + bandHeight > pageCardsBottom) turn();
     for (let position = 0; position < card.positions; position++) {
